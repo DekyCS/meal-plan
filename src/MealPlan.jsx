@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
+import { loadEaten, saveEaten, loadGot, saveGot, localDay } from "./storage.js";
 
 /* ------------------------------------------------------------------ data */
 
@@ -288,9 +289,40 @@ function Meter({ label, value, goal, unit = "", ink }) {
 
 export default function MealPlan() {
   const [tab, setTab] = useState("today");
-  const [eaten, setEaten] = useState({});
-  const [got, setGot] = useState({});
+  const [eaten, setEaten] = useState(loadEaten);
+  const [got, setGot] = useState(loadGot);
   const [open, setOpen] = useState(null);
+  const [condensed, setCondensed] = useState(false);
+  const countRef = useRef(null);
+
+  useEffect(() => saveEaten(eaten), [eaten]);
+  useEffect(() => saveGot(got), [got]);
+
+  /* Phones sit backgrounded for hours. If the day rolled over while we were
+     away, drop yesterday's ticks rather than showing them as today's. */
+  useEffect(() => {
+    const day = localDay();
+    const check = () => {
+      if (!document.hidden && localDay() !== day) setEaten(loadEaten());
+    };
+    document.addEventListener("visibilitychange", check);
+    return () => document.removeEventListener("visibilitychange", check);
+  }, []);
+
+  /* Once the big counter tucks under the sticky bar, the bar carries the
+     number instead — so the figure you are tracking is never off screen. */
+  useEffect(() => {
+    const el = countRef.current;
+    if (!el) {
+      setCondensed(false);
+      return;
+    }
+    const io = new IntersectionObserver(([e]) => setCondensed(!e.isIntersecting), {
+      rootMargin: "-56px 0px 0px 0px",
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [tab]);
 
   const done = useMemo(
     () =>
@@ -312,6 +344,13 @@ export default function MealPlan() {
       : tab === "shop"
       ? ["One week of it", "Everything the plan above eats through in seven days."]
       : ["How it gets made", "Batch on prep day, finish fresh."];
+
+  const ticker =
+    tab === "today"
+      ? `${left.toLocaleString()} kcal`
+      : tab === "shop"
+      ? `${all.length - gotCount} left`
+      : "";
 
   return (
     <div className="lf">
@@ -339,13 +378,16 @@ export default function MealPlan() {
               {label}
             </button>
           ))}
+          <span className={"lf-ticker lf-serif" + (condensed && ticker ? " on" : "")} aria-hidden="true">
+            {ticker}
+          </span>
         </nav>
 
         {/* --------------------------------------------------------- today */}
         {tab === "today" && (
           <div className="lf-panel" id="panel-today" role="tabpanel" aria-labelledby="tab-today">
             <section className="lf-hero">
-              <div className="lf-count lf-serif">
+              <div className="lf-count lf-serif" ref={countRef}>
                 {left.toLocaleString()}
                 <small> kcal</small>
               </div>
@@ -392,7 +434,13 @@ export default function MealPlan() {
               })}
             </div>
             <div className="lf-foot">
-              <span className="lf-micro">Resets on refresh</span>
+              {eatenCount > 0 ? (
+                <button className="lf-clear lf-micro" onClick={() => setEaten({})}>
+                  Clear today
+                </button>
+              ) : (
+                <span className="lf-micro">Saved as you go · resets at midnight</span>
+              )}
             </div>
           </div>
         )}
@@ -401,7 +449,7 @@ export default function MealPlan() {
         {tab === "shop" && (
           <div className="lf-panel" id="panel-shop" role="tabpanel" aria-labelledby="tab-shop">
             <section className="lf-hero">
-              <div className="lf-count lf-serif">
+              <div className="lf-count lf-serif" ref={countRef}>
                 {all.length - gotCount}
                 <small> left</small>
               </div>
@@ -447,7 +495,13 @@ export default function MealPlan() {
               );
             })}
             <div className="lf-foot">
-              <span className="lf-micro">Seven days, one serving each</span>
+              {gotCount > 0 ? (
+                <button className="lf-clear lf-micro" onClick={() => setGot({})}>
+                  Clear the list
+                </button>
+              ) : (
+                <span className="lf-micro">Seven days, one serving each</span>
+              )}
             </div>
           </div>
         )}

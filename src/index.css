@@ -13,14 +13,53 @@ body {
   --hair: #e9e7df;
   --moss: #4a6b3f;
   --moss-soft: #eceee7;
+  --pad: 22px;
   background: var(--paper);
   color: var(--ink);
   min-height: 100vh;
+  /* dvh tracks Safari's collapsing URL bar; vh above is the fallback */
+  min-height: 100dvh;
   font-family: "Work Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Landscape notch clearance. Dropped wholesale by browsers without env(). */
+@supports (padding: max(0px)) {
+  .lf {
+    --pad: max(22px, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+}
+
+/* Everything tappable: no iOS grey flash, no long-press callout, no 300ms
+   double-tap delay, and a fast press-in that eases back out slowly. */
+.lf-row,
+.lf-tab,
+.lf-mhead,
+.lf-clear {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+.lf-row,
+.lf-mhead,
+.lf-tab,
+.lf-clear {
+  transition: opacity 0.35s ease;
+}
+.lf-row:active,
+.lf-mhead:active,
+.lf-tab:active,
+.lf-clear:active {
+  opacity: 0.55;
+  transition-duration: 0.05s;
+}
+.lf-row:active .lf-mark {
+  transform: scale(0.88);
 }
 .lf *,
 .lf *::before,
@@ -30,7 +69,7 @@ body {
 .lf-wrap {
   max-width: 640px;
   margin: 0 auto;
-  padding: 0 22px 96px;
+  padding: 0 var(--pad) calc(96px + env(safe-area-inset-bottom, 0px));
 }
 .lf-serif {
   font-family: "Fraunces", Georgia, serif;
@@ -82,8 +121,8 @@ body {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   z-index: 20;
-  margin: 0 -22px;
-  padding: 0 22px;
+  margin: 0 calc(-1 * var(--pad));
+  padding: 0 var(--pad);
 }
 .lf-tab {
   appearance: none;
@@ -95,7 +134,7 @@ body {
   padding: 16px 0 14px;
   letter-spacing: 0.02em;
   position: relative;
-  transition: color 0.25s ease;
+  transition: color 0.25s ease, opacity 0.35s ease;
 }
 .lf-tab[aria-selected="true"] {
   color: var(--ink);
@@ -122,6 +161,24 @@ body {
 }
 .lf-panel:focus {
   outline: none;
+}
+
+/* Rides in the sticky bar once the hero counter scrolls out of view. */
+.lf-ticker {
+  margin-left: auto;
+  align-self: center;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(5px);
+  pointer-events: none;
+  transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lf-ticker.on {
+  opacity: 1;
+  transform: none;
 }
 
 /* hero counter */
@@ -223,7 +280,8 @@ body {
   margin-top: 3px;
   display: grid;
   place-items: center;
-  transition: background 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease;
+  transition: background 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease,
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .lf-mark i {
   width: 5px;
@@ -494,6 +552,22 @@ body {
 .lf-foot {
   margin-top: 40px;
   text-align: center;
+}
+.lf-clear {
+  appearance: none;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  padding: 12px 16px;
+  border-radius: 99px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--hair);
+}
+.lf-clear:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 2px;
 }
 .lf-foot p {
   color: var(--soft);
